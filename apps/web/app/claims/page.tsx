@@ -14,6 +14,7 @@ import {
 import { mockClaims } from "@/lib/mock-data/claims";
 import { getMissingDocuments } from "@/lib/utils";
 import DashboardShell from "@/components/layout/dashboard-shell";
+import Link from "next/link";
 
 const statusStyles: Record<string, string> = {
   SUBMITTED: "bg-blue-50 text-blue-700",
@@ -198,9 +199,17 @@ export default function ClaimsPage() {
                     key={claim.id}
                     className="transition hover:bg-slate-50"
                   >
-                    <td className="whitespace-nowrap px-5 py-4 font-medium text-cyan-700">
+                    {/* <td className="whitespace-nowrap px-5 py-4 font-medium text-cyan-700">
                       {claim.id}
-                    </td>
+                    </td> */}
+                    <td className="whitespace-nowrap px-5 py-4 font-medium text-cyan-700">
+  <Link
+    href={`/claims/${claim.id}`}
+    className="hover:underline"
+  >
+    {claim.id}
+  </Link>
+</td>
 
                     <td className="whitespace-nowrap px-5 py-4">
                       <p className="font-medium text-slate-800">
