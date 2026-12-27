@@ -81,13 +81,20 @@ export default function ClaimsPage() {
           </p>
         </div>
 
-        <button
+        {/* <button
           className="flex items-center justify-center gap-2 rounded-lg bg-cyan-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-cyan-700"
           onClick={() => alert("Create Claim form coming next!")}
         >
           <Plus size={18} />
           Create New Claim
-        </button>
+        </button> */}
+        <Link
+  href="/claims/new"
+  className="flex items-center justify-center gap-2 rounded-lg bg-cyan-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-cyan-700"
+>
+  <Plus size={18} />
+  Create New Claim
+</Link>
       </div>
 
       {/* Summary cards */}
