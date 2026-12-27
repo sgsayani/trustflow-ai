@@ -1,0 +1,26 @@
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: trustflow-postgres
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_USER: trustflow_user
+      POSTGRES_PASSWORD: trustflow_local_dev
+      POSTGRES_DB: trustflow_db
+
+    ports:
+      - "127.0.0.1:5432:5432"
+
+    volumes:
+      - trustflow_postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trustflow_user -d trustflow_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  trustflow_postgres_data:
