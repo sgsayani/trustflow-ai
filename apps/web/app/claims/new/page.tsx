@@ -11,7 +11,7 @@ import {
   claimSchema,
   type CreateClaimInput,
 } from "@/lib/validations/claim-schema";
-
+import { apiRequest } from "@/lib/api";
 const initialForm = {
   customerName: "",
   email: "",
@@ -35,7 +35,8 @@ export default function CreateClaimPage() {
   const [form, setForm] = useState<FormValues>(initialForm);
   const [errors, setErrors] = useState<FormErrors>({});
   const [success, setSuccess] = useState(false);
-
+  const [loading, setLoading] = useState(false);
+  const [apiError, setApiError] = useState("");
   function handleChange(field: FieldName, value: string) {
     setForm((previous) => ({
       ...previous,
@@ -50,8 +51,46 @@ export default function CreateClaimPage() {
     setSuccess(false);
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  // function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  //   event.preventDefault();
+
+  //   const result = claimSchema.safeParse({
+  //     ...form,
+  //     claimAmount: Number(form.claimAmount),
+  //   });
+
+  //   if (!result.success) {
+  //     const fieldErrors: FormErrors = {};
+
+  //     for (const issue of result.error.issues) {
+  //       const field = issue.path[0] as FieldName;
+
+  //       if (!fieldErrors[field]) {
+  //         fieldErrors[field] = issue.message;
+  //       }
+  //     }
+
+  //     setErrors(fieldErrors);
+  //     setSuccess(false);
+  //     return;
+  //   }
+
+  //   setErrors({});
+  //   setSuccess(true);
+
+  //   // Demo only: validation succeeds, but the claim
+  //   // is not persisted until backend integration.
+  //   console.log("Validated claim:", result.data);
+  // }
+
+
+
+
+  async function handleSubmit(
+    event: React.FormEvent<HTMLFormElement>,
+  ) {
     event.preventDefault();
+    setApiError("");
 
     const result = claimSchema.safeParse({
       ...form,
@@ -74,13 +113,55 @@ export default function CreateClaimPage() {
       return;
     }
 
-    setErrors({});
-    setSuccess(true);
+    const organizationId =
+      process.env.NEXT_PUBLIC_ORGANIZATION_ID;
 
-    // Demo only: validation succeeds, but the claim
-    // is not persisted until backend integration.
-    console.log("Validated claim:", result.data);
+    if (!organizationId) {
+      setApiError("Organization configuration is missing.");
+      return;
+    }
+
+    setErrors({});
+    setLoading(true);
+
+    try {
+      const data = result.data;
+
+      await apiRequest("/claims", {
+        method: "POST",
+        body: JSON.stringify({
+          claimNumber: `CLM-${new Date().getFullYear()}-${Date.now()}`,
+          policyNumber: data.policyNumber,
+          customerName: data.customerName,
+          customerEmail: data.email,
+          customerPhone: data.phone,
+          hospitalName: data.hospitalName,
+          hospitalCity: data.hospitalCity,
+          diagnosis: data.diagnosis,
+          admissionDate: data.admissionDate || undefined,
+          dischargeDate: data.dischargeDate || undefined,
+          claimAmount: data.claimAmount,
+          organizationId,
+        }),
+      });
+
+      setSuccess(true);
+
+      setTimeout(() => {
+        router.push("/claims");
+        router.refresh();
+      }, 1000);
+    } catch (error) {
+      setApiError(
+        error instanceof Error
+          ? error.message
+          : "Unable to create claim.",
+      );
+    } finally {
+      setLoading(false);
+    }
   }
+
 
   function renderField(
     name: FieldName,
@@ -184,7 +265,7 @@ export default function CreateClaimPage() {
             </div>
           </section>
 
-          {success && (
+          {/* {success && (
             <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
               <p className="font-semibold text-emerald-800">
                 Validation successful!
@@ -193,6 +274,12 @@ export default function CreateClaimPage() {
                 Your form data is valid. This demo does not save the
                 claim yet; backend integration is our next step.
               </p>
+            </div>
+          )} */}
+
+          {apiError && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+              {apiError}
             </div>
           )}
 
@@ -205,12 +292,21 @@ export default function CreateClaimPage() {
               Cancel
             </button>
 
-            <button
+            {/* <button
               type="submit"
               className="flex items-center justify-center gap-2 rounded-lg bg-cyan-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-cyan-700"
             >
               <Save size={17} />
               Validate Claim
+            </button> */}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex items-center justify-center gap-2 rounded-lg bg-cyan-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-cyan-700 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <Save size={17} />
+              {loading ? "Saving Claim..." : "Create Claim"}
             </button>
           </div>
         </form>
@@ -226,4 +322,3 @@ export default function CreateClaimPage() {
     </DashboardShell>
   );
 }
-  
