@@ -42,6 +42,8 @@ const navigation = [
 ];
 
 export default function Sidebar() {
+    const pathname = usePathname();
+
   return (
     
     <aside className="flex h-screen w-64 flex-col border-r border-slate-800 bg-[#101827] text-slate-300">

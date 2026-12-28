@@ -5,7 +5,6 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateClaimDto } from './dto/create-claim.dto.js';
-import { UpdateClaimDto } from './dto/update-claim.dto.js';
 
 @Injectable()
 export class ClaimsService {
@@ -61,7 +60,7 @@ export class ClaimsService {
   async update(
     id: string,
     organizationId: string,
-    dto: UpdateClaimDto,
+    dto: Partial<CreateClaimDto>,
   ) {
     await this.findOne(id, organizationId);
 
@@ -86,4 +85,51 @@ export class ClaimsService {
       where: { id },
     });
   }
+
+  async updateStatus(
+  id: string,
+  organizationId: string,
+  status: import("@prisma/client").ClaimStatus,
+) {
+  return this.prisma.$transaction(async (tx) => {
+    // 1. Find the claim within the organization
+    const existingClaim = await tx.claim.findFirst({
+      where: {
+        id,
+        organizationId,
+      },
+    });
+
+    if (!existingClaim) {
+      throw new NotFoundException("Claim not found");
+    }
+
+    // 2. Update claim status
+    const updatedClaim = await tx.claim.update({
+      where: {
+        id,
+      },
+      data: {
+        status,
+      },
+    });
+
+    // 3. Create an audit log
+    await tx.auditLog.create({
+      data: {
+        action: "CLAIM_STATUS_UPDATED",
+        entityType: "CLAIM",
+        entityId: id,
+        organizationId,
+        details: {
+          previousStatus: existingClaim.status,
+          newStatus: status,
+        },
+      },
+    });
+
+    // 4. Return updated claim
+    return updatedClaim;
+  });
+}
 }

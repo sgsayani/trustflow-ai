@@ -13,8 +13,7 @@ import {
 
 import { ClaimsService } from './claims.service.js';
 import { CreateClaimDto } from './dto/create-claim.dto.js';
-import { UpdateClaimDto } from './dto/update-claim.dto.js';
-
+import { UpdateClaimStatusDto } from './dto/update-claim.dto.js';
 @Controller('claims')
 export class ClaimsController {
   constructor(private readonly claimsService: ClaimsService) {}
@@ -49,7 +48,7 @@ export class ClaimsController {
   update(
     @Param('id') id: string,
     @Query('organizationId') organizationId: string,
-    @Body() dto: UpdateClaimDto,
+    @Body() dto: Parameters<ClaimsService['update']>[2],
   ) {
     if (!organizationId) {
       throw new BadRequestException('organizationId is required');
@@ -68,5 +67,22 @@ export class ClaimsController {
     }
 
     return this.claimsService.remove(id, organizationId);
+  }
+
+  @Patch(':id/status')
+  updateStatus(
+    @Param('id') id: string,
+    @Query('organizationId') organizationId: string,
+    @Body() dto: UpdateClaimStatusDto,
+  ) {
+    if (!organizationId) {
+      throw new BadRequestException('organizationId is required');
+    }
+
+    return this.claimsService.updateStatus(
+      id,
+      organizationId,
+      dto.status,
+    );
   }
 }

@@ -1,7 +1,7 @@
+import { IsEnum } from 'class-validator';
+import { ClaimStatus } from '@prisma/client';
 
-import { PartialType, OmitType } from '@nestjs/mapped-types';
-import { CreateClaimDto } from './create-claim.dto.js';
-
-export class UpdateClaimDto extends PartialType(
-  OmitType(CreateClaimDto, ['organizationId'] as const),
-) {}
+export class UpdateClaimStatusDto {
+  @IsEnum(ClaimStatus)
+  status: ClaimStatus;
+}
