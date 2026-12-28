@@ -36,16 +36,16 @@ const navigation = [
     title: "GOVERNANCE",
     items: [
       { label: "Compliance", href: "/compliance", icon: ShieldCheck },
-      { label: "Audit Logs", href: "/audit", icon: Activity },
+      { label: "Audit Logs", href: "/audit-logs", icon: Activity },
     ],
   },
 ];
 
 export default function Sidebar() {
-    const pathname = usePathname();
+  const pathname = usePathname();
 
   return (
-    
+
     <aside className="flex h-screen w-64 flex-col border-r border-slate-800 bg-[#101827] text-slate-300">
       <div className="flex h-20 items-center gap-3 border-b border-slate-800 px-6">
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-500 text-slate-950">
@@ -68,18 +68,17 @@ export default function Sidebar() {
               {group.items.map((item) => {
                 const Icon = item.icon;
                 const pathname = usePathname();
-const active =
-  pathname === item.href ||
-  (item.href !== "/" && pathname.startsWith(item.href + "/"));
+                const active =
+                  pathname === item.href ||
+                  (item.href !== "/" && pathname.startsWith(item.href + "/"));
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition ${
-                      active
+                    className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition ${active
                         ? "bg-cyan-500/10 font-medium text-cyan-400"
                         : "text-slate-400 hover:bg-slate-800 hover:text-white"
-                    }`}
+                      }`}
                   >
                     <Icon size={18} />
                     {item.label}
