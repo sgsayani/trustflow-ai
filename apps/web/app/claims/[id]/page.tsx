@@ -19,7 +19,7 @@ import {
 
 import DashboardShell from "@/components/layout/dashboard-shell";
 import { apiRequest } from "@/lib/api";
-
+import DocumentUpload from "@/components/documents/document-upload";
 // -------------------- TYPES --------------------
 
 type ClaimStatus =
@@ -502,7 +502,19 @@ function ClaimDetailsContent()  {
             </section>
 
             {/* Document checklist */}
-
+<DocumentUpload
+  claimId={claim.id}
+  onUploaded={(document) => {
+    setClaim((previous) =>
+      previous
+        ? {
+            ...previous,
+            documents: [document, ...previous.documents],
+          }
+        : previous
+    );
+  }}
+/>
             <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
               <div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                 <div className="flex items-center gap-3">
