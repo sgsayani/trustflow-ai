@@ -1,3 +1,4 @@
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -6,6 +7,8 @@ datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
+
+// -------------------- ENUMS --------------------
 
 enum UserRole {
   ADMIN
@@ -42,6 +45,8 @@ enum DocumentType {
   OTHER
 }
 
+// -------------------- ORGANIZATION --------------------
+
 model Organization {
   id        String   @id @default(cuid())
   name      String
@@ -53,6 +58,8 @@ model Organization {
   claims    Claim[]
   auditLogs AuditLog[]
 }
+
+// -------------------- USER --------------------
 
 model User {
   id             String   @id @default(cuid())
@@ -72,6 +79,8 @@ model User {
   @@unique([organizationId, email])
   @@index([organizationId, role])
 }
+
+// -------------------- CLAIM --------------------
 
 model Claim {
   id             String      @id @default(cuid())
@@ -99,13 +108,16 @@ model Claim {
   organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   createdBy        User?        @relation("ClaimCreator", fields: [createdById], references: [id], onDelete: SetNull)
   assignedReviewer User?        @relation("ClaimReviewer", fields: [assignedReviewerId], references: [id], onDelete: SetNull)
-  documents        Document[]
+
+  documents Document[]
 
   @@unique([organizationId, claimNumber])
   @@index([organizationId, status])
   @@index([policyNumber])
   @@index([createdAt])
 }
+
+// -------------------- DOCUMENT --------------------
 
 model Document {
   id           String         @id @default(cuid())
@@ -116,6 +128,11 @@ model Document {
   documentType DocumentType   @default(OTHER)
   status       DocumentStatus @default(SUBMITTED)
 
+  // AI document extraction fields
+  extractedText    String?   @db.Text
+  extractionStatus String    @default("PENDING")
+  extractedAt      DateTime?
+
   claimId   String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -123,7 +140,10 @@ model Document {
   claim Claim @relation(fields: [claimId], references: [id], onDelete: Cascade)
 
   @@index([claimId, status])
+  @@index([extractionStatus])
 }
+
+// -------------------- AUDIT LOG --------------------
 
 model AuditLog {
   id             String   @id @default(cuid())

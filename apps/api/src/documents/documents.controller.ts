@@ -149,5 +149,38 @@ async getDocumentFile(
         : `inline; filename="${safeFileName}"`,
   });
 }
+@Post(":documentId/extract")
+async extractDocument(
+  @Param("documentId") documentId: string,
+  @Query("organizationId") organizationId: string,
+) {
+  if (!organizationId) {
+    throw new BadRequestException(
+      "organizationId is required",
+    );
+  }
+
+  return this.documentsService.extractDocument(
+    documentId,
+    organizationId,
+  );
+}
+
+@Post(":documentId/classify")
+async classifyDocument(
+  @Param("documentId") documentId: string,
+  @Query("organizationId") organizationId: string,
+) {
+  if (!organizationId) {
+    throw new BadRequestException(
+      "organizationId is required",
+    );
+  }
+
+  return this.documentsService.classifyDocument(
+    documentId,
+    organizationId,
+  );
+}
 
 }
