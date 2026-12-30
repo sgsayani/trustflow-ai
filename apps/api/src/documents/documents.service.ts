@@ -13,16 +13,50 @@ import { Express } from "express";
 import { readFile } from "fs/promises";
 import { resolve } from "path";
 
+// PDF extraction response
 interface ExtractionResult {
   file_name: string;
   total_pages: number;
   extracted_text: string;
   pages: {
-    page_number: number;
+    page: number;
     text: string;
   }[];
   text_length: number;
   extraction_status: string;
+}
+
+// Document classification response
+interface ClassificationResult {
+  success: boolean;
+  document_type: string;
+  confidence: number;
+  matched_keywords: string[];
+  requires_review: boolean;
+}
+
+// Structured extraction response
+interface StructuredExtractionResult {
+  success: boolean;
+  data: {
+    patient: {
+      name: string | null;
+      date_of_birth: string | null;
+    };
+    hospital: {
+      name: string | null;
+    };
+    medical_details: {
+      diagnosis: string | null;
+    };
+    dates: {
+      report_date: string | null;
+      admission_date: string | null;
+      discharge_date: string | null;
+    };
+  };
+  missing_fields: string[];
+  requires_review: boolean;
 }
 
 @Injectable()
@@ -40,7 +74,6 @@ export class DocumentsService {
       throw new BadRequestException("File is required");
     }
 
-    // Verify claim belongs to organization
     const claim = await this.prisma.claim.findFirst({
       where: {
         id: claimId,
@@ -52,8 +85,7 @@ export class DocumentsService {
       throw new NotFoundException("Claim not found");
     }
 
-    // Save document metadata
-    const document = await this.prisma.document.create({
+    return this.prisma.document.create({
       data: {
         fileName: file.originalname,
         storageKey: file.filename,
@@ -62,11 +94,10 @@ export class DocumentsService {
         documentType,
         status: "SUBMITTED",
         extractionStatus: "PENDING",
+        structuredExtractionStatus: "PENDING",
         claimId,
       },
     });
-
-    return document;
   }
 
   // 2. Get all documents for a claim
@@ -124,54 +155,42 @@ export class DocumentsService {
     return document;
   }
 
-  // 4. Extract text from PDF using Python AI engine
+  // 4. Extract PDF text using Python AI engine
   async extractDocument(
     documentId: string,
     organizationId: string,
   ) {
-    // Verify document belongs to organization
     const document =
       await this.findDocumentForOrganization(
         documentId,
         organizationId,
       );
 
-    // Currently support PDF only
     if (document.mimeType !== "application/pdf") {
       throw new BadRequestException(
         "Only PDF documents can be processed currently.",
       );
     }
 
-    // Locate uploaded PDF
     const filePath = resolve(
       process.cwd(),
       "uploads",
       document.storageKey,
     );
 
-    // Update extraction status
     await this.prisma.document.update({
-      where: {
-        id: documentId,
-      },
-      data: {
-        extractionStatus: "PROCESSING",
-      },
+      where: { id: documentId },
+      data: { extractionStatus: "PROCESSING" },
     });
 
     try {
-      // Read uploaded PDF
       const fileBuffer = await readFile(filePath);
 
-      // Prepare multipart request
       const formData = new FormData();
 
       const pdfBlob = new Blob(
         [new Uint8Array(fileBuffer)],
-        {
-          type: document.mimeType,
-        },
+        { type: document.mimeType },
       );
 
       formData.append(
@@ -180,12 +199,10 @@ export class DocumentsService {
         document.fileName,
       );
 
-      // AI engine URL
       const aiEngineUrl =
         process.env.AI_ENGINE_URL ??
         "http://localhost:8000";
 
-      // Call FastAPI extraction endpoint
       const response = await fetch(
         `${aiEngineUrl}/api/v1/documents/extract`,
         {
@@ -204,7 +221,6 @@ export class DocumentsService {
       const result =
         (await response.json()) as ExtractionResult;
 
-      // Validate extraction response
       if (
         typeof result.extracted_text !== "string" ||
         typeof result.extraction_status !== "string"
@@ -214,16 +230,12 @@ export class DocumentsService {
         );
       }
 
-      // Save extracted text and status in PostgreSQL
       const updatedDocument =
         await this.prisma.document.update({
-          where: {
-            id: documentId,
-          },
+          where: { id: documentId },
           data: {
             extractedText: result.extracted_text,
-            extractionStatus:
-              result.extraction_status,
+            extractionStatus: result.extraction_status,
             extractedAt: new Date(),
           },
         });
@@ -231,21 +243,15 @@ export class DocumentsService {
       return {
         documentId: updatedDocument.id,
         fileName: updatedDocument.fileName,
-        extractionStatus:
-          updatedDocument.extractionStatus,
+        extractionStatus: updatedDocument.extractionStatus,
         totalPages: result.total_pages,
         textLength: result.text_length,
         extractedText: updatedDocument.extractedText,
       };
     } catch (error) {
-      // Save failure status
       await this.prisma.document.update({
-        where: {
-          id: documentId,
-        },
-        data: {
-          extractionStatus: "FAILED",
-        },
+        where: { id: documentId },
+        data: { extractionStatus: "FAILED" },
       });
 
       throw new ServiceUnavailableException(
@@ -256,95 +262,187 @@ export class DocumentsService {
     }
   }
 
+  // 5. Classify document using Python AI engine
+  async classifyDocument(
+    documentId: string,
+    organizationId: string,
+  ) {
+    const document =
+      await this.findDocumentForOrganization(
+        documentId,
+        organizationId,
+      );
 
-async classifyDocument(
-  documentId: string,
-  organizationId: string,
-) {
-  // 1. Verify document belongs to this organization
-  const document = await this.findDocumentForOrganization(
-    documentId,
-    organizationId,
-  );
-
-  // 2. Make sure PDF extraction has already happened
-  if (!document.extractedText?.trim()) {
-    throw new BadRequestException(
-      "Extract document text before classification.",
-    );
-  }
-
-  // 3. Call Python classification API
-  const aiEngineUrl =
-    process.env.AI_ENGINE_URL ?? "http://localhost:8000";
-
-  try {
-    const response = await fetch(
-      `${aiEngineUrl}/api/v1/documents/classify`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          extracted_text: document.extractedText,
-        }),
-        signal: AbortSignal.timeout(30_000),
-      },
-    );
-
-    if (!response.ok) {
-      throw new Error(
-        `AI engine returned HTTP ${response.status}`,
+    if (!document.extractedText?.trim()) {
+      throw new BadRequestException(
+        "Extract document text before classification.",
       );
     }
 
-    const result = (await response.json()) as {
-      success: boolean;
-      document_type: string;
-      confidence: number;
-      matched_keywords: string[];
-      requires_review: boolean;
-    };
+    const aiEngineUrl =
+      process.env.AI_ENGINE_URL ??
+      "http://localhost:8000";
 
-    // 4. Validate classification result
-    const allowedTypes = Object.values(DocumentType);
+    try {
+      const response = await fetch(
+        `${aiEngineUrl}/api/v1/documents/classify`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            extracted_text: document.extractedText,
+          }),
+          signal: AbortSignal.timeout(30_000),
+        },
+      );
 
-    if (
-      !result.success ||
-      !allowedTypes.includes(result.document_type as DocumentType)
-    ) {
-      throw new Error("Invalid document classification response");
+      if (!response.ok) {
+        throw new Error(
+          `AI engine returned HTTP ${response.status}`,
+        );
+      }
+
+      const result =
+        (await response.json()) as ClassificationResult;
+
+      const allowedTypes = Object.values(DocumentType);
+
+      if (
+        !result.success ||
+        !allowedTypes.includes(
+          result.document_type as DocumentType,
+        )
+      ) {
+        throw new Error(
+          "Invalid document classification response",
+        );
+      }
+
+      const detectedType =
+        result.document_type as DocumentType;
+
+      const updatedDocument =
+        await this.prisma.document.update({
+          where: { id: documentId },
+          data: {
+            documentType: detectedType,
+          },
+        });
+
+      return {
+        documentId: updatedDocument.id,
+        fileName: updatedDocument.fileName,
+        documentType: updatedDocument.documentType,
+        confidence: result.confidence,
+        matchedKeywords: result.matched_keywords,
+        requiresReview: result.requires_review,
+      };
+    } catch (error) {
+      throw new ServiceUnavailableException(
+        error instanceof Error
+          ? `Document classification failed: ${error.message}`
+          : "Unable to connect to AI classification service.",
+      );
+    }
+  }
+
+  // 6. Extract structured information from document
+  async extractStructuredData(
+    documentId: string,
+    organizationId: string,
+  ) {
+    const document =
+      await this.findDocumentForOrganization(
+        documentId,
+        organizationId,
+      );
+
+    if (!document.extractedText?.trim()) {
+      throw new BadRequestException(
+        "Extract PDF text before structured extraction.",
+      );
     }
 
-    const detectedType = result.document_type as DocumentType;
+    const aiEngineUrl =
+      process.env.AI_ENGINE_URL ??
+      "http://localhost:8000";
 
-    // 5. Save detected document type in PostgreSQL
-    const updatedDocument = await this.prisma.document.update({
-      where: {
-        id: documentId,
-      },
+    await this.prisma.document.update({
+      where: { id: documentId },
       data: {
-        documentType: detectedType,
+        structuredExtractionStatus: "PROCESSING",
       },
     });
 
-    // 6. Return classification details
-    return {
-      documentId: updatedDocument.id,
-      fileName: updatedDocument.fileName,
-      documentType: updatedDocument.documentType,
-      confidence: result.confidence,
-      matchedKeywords: result.matched_keywords,
-      requiresReview: result.requires_review,
-    };
-  } catch (error) {
-    throw new ServiceUnavailableException(
-      error instanceof Error
-        ? `Document classification failed: ${error.message}`
-        : "Unable to connect to AI classification service.",
-    );
-  }
-}
+    try {
+      const response = await fetch(
+        `${aiEngineUrl}/api/v1/documents/structured-extract`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            extracted_text: document.extractedText,
+          }),
+          signal: AbortSignal.timeout(30_000),
+        },
+      );
 
+      if (!response.ok) {
+        throw new Error(
+          `AI engine returned HTTP ${response.status}`,
+        );
+      }
+
+      const result =
+        (await response.json()) as StructuredExtractionResult;
+
+      if (
+        !result.success ||
+        !result.data ||
+        typeof result.data !== "object"
+      ) {
+        throw new Error(
+          "Invalid structured extraction response",
+        );
+      }
+
+      // Save structured JSON in PostgreSQL
+      const updatedDocument =
+        await this.prisma.document.update({
+          where: { id: documentId },
+          data: {
+            structuredData: result.data,
+            structuredExtractionStatus: "SUCCESS",
+            structuredExtractedAt: new Date(),
+          },
+        });
+
+      return {
+        documentId: updatedDocument.id,
+        fileName: updatedDocument.fileName,
+        structuredExtractionStatus:
+          updatedDocument.structuredExtractionStatus,
+        structuredData: updatedDocument.structuredData,
+        missingFields: result.missing_fields,
+        requiresReview: result.requires_review,
+      };
+    } catch (error) {
+      await this.prisma.document.update({
+        where: { id: documentId },
+        data: {
+          structuredExtractionStatus: "FAILED",
+        },
+      });
+
+      throw new ServiceUnavailableException(
+        error instanceof Error
+          ? `Structured extraction failed: ${error.message}`
+          : "Unable to connect to AI structured extraction service.",
+      );
+    }
+  }
 }

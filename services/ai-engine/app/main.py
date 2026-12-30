@@ -6,7 +6,7 @@ from pypdf import PdfReader
 from pydantic import BaseModel, Field
 
 from app.services.document_classifier import classify_document
-
+from app.services.structured_extractor import extract_structured_data
 
 # --------------------------------------------------
 # Application configuration
@@ -55,7 +55,7 @@ async def extract_document(file: UploadFile = File(...)):
         raise HTTPException(
             status_code=400,
             detail="Only PDF documents are supported.",
-        )
+        ) 
 
     try:
         # Read uploaded file
@@ -158,4 +158,25 @@ async def classify_document_endpoint(
         raise HTTPException(
             status_code=500,
             detail="Document classification failed.",
+        ) from error
+
+class StructuredExtractionRequest(BaseModel):
+    extracted_text: str
+
+
+@app.post("/api/v1/documents/structured-extract")
+async def structured_extract_document(
+    request: StructuredExtractionRequest,
+):
+    try:
+        result = extract_structured_data(
+            request.extracted_text
+        )
+
+        return result
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail="Structured data extraction failed.",
         ) from error

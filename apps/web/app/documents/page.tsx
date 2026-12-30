@@ -19,7 +19,7 @@ import {
 
 import DashboardShell from "@/components/layout/dashboard-shell";
 import { apiRequest } from "@/lib/api";
-
+import DocumentAIAnalysis from "@/components/documents/document-ai-analysis";
 interface ClaimOption {
   id: string;
   claimNumber: string;
@@ -69,7 +69,7 @@ export default function DocumentsPage() {
   const organizationId = process.env.NEXT_PUBLIC_ORGANIZATION_ID;
 
   const apiBaseUrl =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+    process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
   // Fetch claims and their documents
   const fetchDocuments = async () => {
@@ -445,44 +445,43 @@ export default function DocumentsPage() {
 
         {/* Document table */}
 
-        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-col justify-between gap-4 border-b border-slate-100 p-5 md:flex-row md:items-center">
-            <div>
-              <h2 className="font-semibold text-slate-900">
-                All Documents
-              </h2>
-              <p className="mt-1 text-xs text-slate-500">
-                Documents associated with your organization's claims.
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <div className="relative">
-                <Search
-                  size={16}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                />
-                <input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search documents..."
-                  className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-cyan-500 sm:w-56"
-                />
-              </div>
-
-              <select
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-500"
-              >
-                <option value="ALL">All Statuses</option>
-                <option value="SUBMITTED">Submitted</option>
-                <option value="UNDER_VERIFICATION">Under Verification</option>
-                <option value="VERIFIED">Verified</option>
-                <option value="FLAGGED">Flagged</option>
-              </select>
-            </div>
+        <section className="flex max-h-[75vh] min-h-[450px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">        
+<div className="flex shrink-0 flex-col justify-between gap-4 border-b border-slate-100 bg-white p-5 md:flex-row md:items-center">          <div>
+            <h2 className="font-semibold text-slate-900">
+              All Documents
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Documents associated with your organization's claims.
+            </p>
           </div>
+
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <div className="relative">
+              <Search
+                size={16}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search documents..."
+                className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-cyan-500 sm:w-56"
+              />
+            </div>
+
+            <select
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-500"
+            >
+              <option value="ALL">All Statuses</option>
+              <option value="SUBMITTED">Submitted</option>
+              <option value="UNDER_VERIFICATION">Under Verification</option>
+              <option value="VERIFIED">Verified</option>
+              <option value="FLAGGED">Flagged</option>
+            </select>
+          </div>
+        </div>
 
           {loading ? (
             <div className="p-12 text-center text-sm text-slate-500">
@@ -507,10 +506,9 @@ export default function DocumentsPage() {
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="min-h-0 flex-1 overflow-auto">
               <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-                  <tr>
+<thead className="sticky top-0 z-10 bg-slate-50 text-xs uppercase text-slate-500">                  <tr>
                     <th className="px-5 py-4">Document</th>
                     <th className="px-5 py-4">Type</th>
                     <th className="px-5 py-4">Size</th>
@@ -522,76 +520,92 @@ export default function DocumentsPage() {
                 </thead>
 
                 <tbody className="divide-y divide-slate-100">
+
                   {filteredDocuments.map((document) => (
-                    <tr key={document.id} className="hover:bg-slate-50">
-                      <td className="px-5 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="rounded-lg bg-cyan-50 p-2 text-cyan-600">
-                            {getFileIcon(document.mimeType)}
+                    <>
+                      <tr key={document.id} className="hover:bg-slate-50">
+                        <td className="px-5 py-4">
+                          <div className="flex items-center gap-3">
+                            <div className="rounded-lg bg-cyan-50 p-2 text-cyan-600">
+                              {getFileIcon(document.mimeType)}
+                            </div>
+                            <span className="font-medium text-slate-800">
+                              {document.fileName}
+                            </span>
                           </div>
-                          <span className="font-medium text-slate-800">
-                            {document.fileName}
+                        </td>
+
+                        <td className="px-5 py-4 text-slate-600">
+                          {document.documentType.replaceAll("_", " ")}
+                        </td>
+
+                        <td className="px-5 py-4 text-slate-600">
+                          {formatSize(document.fileSize)}
+                        </td>
+
+                        <td className="px-5 py-4">
+                          <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
+                            {document.status.replaceAll("_", " ")}
                           </span>
-                        </div>
-                      </td>
+                        </td>
 
-                      <td className="px-5 py-4 text-slate-600">
-                        {document.documentType.replaceAll("_", " ")}
-                      </td>
+                        <td className="px-5 py-4 text-slate-500">
+                          {formatDate(document.createdAt)}
+                        </td>
 
-                      <td className="px-5 py-4 text-slate-600">
-                        {formatSize(document.fileSize)}
-                      </td>
+                        <td className="px-5 py-4">
+                          <Link
+                            href={`/claims/${document.claimId}`}
+                            className="text-xs font-medium text-cyan-700 hover:underline"
+                          >
+                            {document.claimNumber ?? "View Claim"}
+                          </Link>
+                        </td>
 
-                      <td className="px-5 py-4">
-                        <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
-                          {document.status.replaceAll("_", " ")}
-                        </span>
-                      </td>
+                        <td className="px-5 py-4">
+                          <div className="flex items-center gap-3 whitespace-nowrap">
+                            <a
+                              href={`${apiBaseUrl}/documents/${encodeURIComponent(
+                                document.id
+                              )}/file?organizationId=${encodeURIComponent(
+                                organizationId!
+                              )}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs font-semibold text-cyan-700 hover:underline"
+                            >
+                              Preview
+                            </a>
 
-                      <td className="px-5 py-4 text-slate-500">
-                        {formatDate(document.createdAt)}
-                      </td>
+                            <a
+                              href={`${apiBaseUrl}/documents/${encodeURIComponent(
+                                document.id
+                              )}/file?organizationId=${encodeURIComponent(
+                                organizationId!
+                              )}&download=true`}
+                              className="text-xs font-semibold text-emerald-700 hover:underline"
+                            >
+                              Download
+                            </a>
+                          </div>
+                        </td>
+                      </tr>
 
-                      <td className="px-5 py-4">
-                        <Link
-                          href={`/claims/${document.claimId}`}
-                          className="text-xs font-medium text-cyan-700 hover:underline"
-                        >
-                          {document.claimNumber ?? "View Claim"}
-                        </Link>
-                      </td>
-
-                      <td className="px-5 py-4">
-  <div className="flex items-center gap-3">
-    <a
-      href={`${apiBaseUrl}/documents/${encodeURIComponent(
-        document.id
-      )}/file?organizationId=${encodeURIComponent(
-        organizationId!
-      )}`}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="text-xs font-semibold text-cyan-700 hover:underline"
-    >
-      Preview
-    </a>
-
-    <a
-      href={`${apiBaseUrl}/documents/${encodeURIComponent(
-        document.id
-      )}/file?organizationId=${encodeURIComponent(
-        organizationId!
-      )}&download=true`}
-      className="text-xs font-semibold text-emerald-700 hover:underline"
-    >
-      Download
-    </a>
-  </div>
-</td>
-                      
-                    </tr>
+                      <tr key={`${document.id}-ai`} className="border-b border-slate-100">
+                        <td colSpan={7} className="px-5 pb-4 pt-0">
+                          <div className="w-full min-w-0">
+                            <DocumentAIAnalysis
+                              documentId={document.id}
+                              fileName={document.fileName}
+                              organizationId={organizationId!}
+                              apiBaseUrl={apiBaseUrl}
+                            />
+                          </div>
+                        </td>
+                      </tr>
+                    </>
                   ))}
+
                 </tbody>
               </table>
             </div>

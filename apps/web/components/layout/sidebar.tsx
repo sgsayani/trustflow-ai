@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import { usePathname } from "next/navigation";
 
-
 const navigation = [
   {
     title: "OVERVIEW",
@@ -45,19 +44,25 @@ export default function Sidebar() {
   const pathname = usePathname();
 
   return (
-
-    <aside className="flex h-screen w-64 flex-col border-r border-slate-800 bg-[#101827] text-slate-300">
-      <div className="flex h-20 items-center gap-3 border-b border-slate-800 px-6">
+    <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col overflow-hidden border-r border-slate-800 bg-[#101827] text-slate-300">
+      {/* Logo */}
+      <div className="flex h-20 shrink-0 items-center gap-3 border-b border-slate-800 px-6">
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-500 text-slate-950">
           <Sparkles size={22} />
         </div>
+
         <div>
-          <h1 className="text-lg font-bold text-white">TrustFlow AI</h1>
-          <p className="text-xs text-slate-400">Intelligent Insurance Ops</p>
+          <h1 className="text-lg font-bold text-white">
+            TrustFlow AI
+          </h1>
+          <p className="text-xs text-slate-400">
+            Intelligent Insurance Ops
+          </p>
         </div>
       </div>
 
-      <nav className="flex-1 space-y-7 px-4 py-6">
+      {/* Navigation */}
+      <nav className="min-h-0 flex-1 space-y-7 overflow-y-auto px-4 py-6">
         {navigation.map((group) => (
           <div key={group.title}>
             <p className="mb-3 px-3 text-[10px] font-semibold tracking-[0.18em] text-slate-500">
@@ -67,18 +72,22 @@ export default function Sidebar() {
             <div className="space-y-1">
               {group.items.map((item) => {
                 const Icon = item.icon;
-                const pathname = usePathname();
+
                 const active =
                   pathname === item.href ||
-                  (item.href !== "/" && pathname.startsWith(item.href + "/"));
+                  (item.href !== "/" &&
+                    pathname.startsWith(item.href + "/"));
+
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition ${active
+                    aria-current={active ? "page" : undefined}
+                    className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition ${
+                      active
                         ? "bg-cyan-500/10 font-medium text-cyan-400"
                         : "text-slate-400 hover:bg-slate-800 hover:text-white"
-                      }`}
+                    }`}
                   >
                     <Icon size={18} />
                     {item.label}
@@ -90,16 +99,24 @@ export default function Sidebar() {
         ))}
       </nav>
 
-      <div className="border-t border-slate-800 p-4">
+      {/* Bottom section */}
+      <div className="shrink-0 border-t border-slate-800 p-4">
         <Link
           href="/settings"
-          className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-400 hover:bg-slate-800 hover:text-white"
+          className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition ${
+            pathname === "/settings"
+              ? "bg-cyan-500/10 font-medium text-cyan-400"
+              : "text-slate-400 hover:bg-slate-800 hover:text-white"
+          }`}
         >
           <Settings size={18} />
           Settings
         </Link>
+
         <div className="mt-4 rounded-xl bg-slate-800/70 p-3">
-          <p className="text-xs font-medium text-white">Privacy-first AI</p>
+          <p className="text-xs font-medium text-white">
+            Privacy-first AI
+          </p>
           <p className="mt-1 text-[11px] text-slate-400">
             Human oversight enabled
           </p>

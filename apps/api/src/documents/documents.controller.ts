@@ -183,4 +183,23 @@ async classifyDocument(
   );
 }
 
+
+@Post(":documentId/structured-extract")
+async extractStructuredData(
+  @Param("documentId") documentId: string,
+  @Query("organizationId") organizationId: string,
+) {
+  if (!organizationId) {
+    throw new BadRequestException(
+      "organizationId is required",
+    );
+  }
+
+  return this.documentsService.extractStructuredData(
+    documentId,
+    organizationId,
+  );
+}
+
+
 }

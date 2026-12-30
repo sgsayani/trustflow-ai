@@ -1,4 +1,3 @@
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -132,6 +131,10 @@ model Document {
   extractedText    String?   @db.Text
   extractionStatus String    @default("PENDING")
   extractedAt      DateTime?
+
+  structuredData             Json?
+  structuredExtractionStatus String    @default("PENDING")
+  structuredExtractedAt      DateTime?
 
   claimId   String
   createdAt DateTime @default(now())
